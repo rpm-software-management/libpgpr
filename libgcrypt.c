@@ -2,6 +2,8 @@
 
 #include "pgpr_internal.h"
 
+static int need_mldsa_workaround(void);
+
 static int hashalgo2gcryalgo(int hashalgo)
 {
     switch (hashalgo) {
