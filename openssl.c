@@ -89,6 +89,12 @@ pgprRC pgprSupportedAlgo(int algo, int curve)
     case PGPRPUBKEYALGO_MLDSA87_ED448:
 	rc = pgprSupportedAlgo(PGPRPUBKEYALGO_INTERNAL_MLDSA87, 0);
 	return rc == PGPR_OK ? pgprSupportedAlgo(PGPRPUBKEYALGO_ED448, 0) : rc;
+    case PGPRPUBKEYALGO_MLDSA65_NISTP384:
+	rc = pgprSupportedAlgo(PGPRPUBKEYALGO_INTERNAL_MLDSA65, 0);
+	return rc == PGPR_OK ? pgprSupportedAlgo(PGPRPUBKEYALGO_ECDSA, PGPRCURVE_NIST_P_384) : rc;
+    case PGPRPUBKEYALGO_MLDSA87_NISTP521:
+	rc = pgprSupportedAlgo(PGPRPUBKEYALGO_INTERNAL_MLDSA87, 0);
+	return rc == PGPR_OK ? pgprSupportedAlgo(PGPRPUBKEYALGO_ECDSA, PGPRCURVE_NIST_P_521) : rc;
     default:
 	break;
     }
@@ -715,7 +721,14 @@ static pgprRC pgprSetKeyMpiECDSA(pgprAlg ka, int num, const uint8_t *p, int mlen
     if (!key)
 	return PGPR_ERROR_NO_MEMORY;
 
-    if (num == 0 && mlen > 3 && p[2] == 0x04) {
+    if (num == -1 && p[0] == 0x04) {
+	if (key->q)
+	    return PGPR_ERROR_INTERNAL;
+	if ((key->q = pgprMemdup(p, mlen)) == 0)
+	    return PGPR_ERROR_NO_MEMORY;
+	key->qlen = mlen;
+	rc = PGPR_OK;
+    } else if (num == 0 && mlen > 3 && p[2] == 0x04) {
 	if (key->q)
 	    return PGPR_ERROR_INTERNAL;
 	if ((key->q = pgprMemdup(p + 2, mlen - 2)) == 0)
@@ -755,6 +768,18 @@ static pgprRC pgprSetSigMpiECDSA(pgprAlg sa, int num, const uint8_t *p, int mlen
 	sig = sa->data = pgprCalloc(1, sizeof(*sig));
     if (!sig)
 	return PGPR_ERROR_NO_MEMORY;
+
+    if (num == -1) {
+	if (mlen < 2 || (mlen % 2) != 0)
+	    return PGPR_ERROR_REJECTED_SIGNATURE;
+	if ((sig->r = pgprMemdup(p, mlen / 2)) == 0)
+	    return PGPR_ERROR_NO_MEMORY;
+	sig->rlen = mlen / 2;
+	if ((sig->s = pgprMemdup(p + mlen / 2, mlen / 2)) == 0)
+	    return PGPR_ERROR_NO_MEMORY;
+	sig->slen = mlen / 2;
+	return PGPR_OK;
+    }
 
     switch (num) {
     case 0:
@@ -1224,6 +1249,8 @@ pgprRC pgprAlgInitPubkey(pgprAlg ka)
 #endif
     case PGPRPUBKEYALGO_MLDSA65_ED25519:
     case PGPRPUBKEYALGO_MLDSA87_ED448:
+    case PGPRPUBKEYALGO_MLDSA65_NISTP384:
+    case PGPRPUBKEYALGO_MLDSA87_NISTP521:
 	return pgprInitKeyHybrid(ka);
     default:
 	break;
@@ -1253,6 +1280,8 @@ pgprRC pgprAlgInitSignature(pgprAlg sa)
 #endif
     case PGPRPUBKEYALGO_MLDSA65_ED25519:
     case PGPRPUBKEYALGO_MLDSA87_ED448:
+    case PGPRPUBKEYALGO_MLDSA65_NISTP384:
+    case PGPRPUBKEYALGO_MLDSA87_NISTP521:
 	return pgprInitSigHybrid(sa);
     default:
 	break;

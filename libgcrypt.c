@@ -81,6 +81,12 @@ pgprRC pgprSupportedAlgo(int algo, int curve)
     case PGPRPUBKEYALGO_MLDSA87_ED448:
 	rc = pgprSupportedAlgo(PGPRPUBKEYALGO_INTERNAL_MLDSA87, 0);
 	return rc == PGPR_OK ? pgprSupportedAlgo(PGPRPUBKEYALGO_ED448, 0) : rc;
+    case PGPRPUBKEYALGO_MLDSA65_NISTP384:
+	rc = pgprSupportedAlgo(PGPRPUBKEYALGO_INTERNAL_MLDSA65, 0);
+	return rc == PGPR_OK ? pgprSupportedAlgo(PGPRPUBKEYALGO_ECDSA, PGPRCURVE_NIST_P_384) : rc;
+    case PGPRPUBKEYALGO_MLDSA87_NISTP521:
+	rc = pgprSupportedAlgo(PGPRPUBKEYALGO_INTERNAL_MLDSA87, 0);
+	return rc == PGPR_OK ? pgprSupportedAlgo(PGPRPUBKEYALGO_ECDSA, PGPRCURVE_NIST_P_521) : rc;
     default:
 	break;
     }
@@ -415,9 +421,18 @@ static pgprRC pgprSetSigMpiECC(pgprAlg sa, int num, const uint8_t *p, int mlen)
 	return PGPR_ERROR_NO_MEMORY;
 
     if (num == -1) {
-	if (sa->algo == PGPRPUBKEYALGO_ED25519 && mlen == 2 * 32 && !(gerr = gcry_mpi_scan(&sig->r, GCRYMPI_FMT_USG, p, 32, NULL)) && !(gerr = gcry_mpi_scan(&sig->s, GCRYMPI_FMT_USG, p + 32, 32, NULL)))
-	    rc = PGPR_OK;
-	else if (sa->algo == PGPRPUBKEYALGO_ED448 && mlen == 2 * 57 && !(gerr = gcry_mpi_scan(&sig->r, GCRYMPI_FMT_USG, p, 57, NULL)) && !(gerr = gcry_mpi_scan(&sig->s, GCRYMPI_FMT_USG, p + 57, 57, NULL)))
+	int siz = 0;
+	if (sig->r || sig->s)
+	    return PGPR_ERROR_INTERNAL;
+	if (sa->algo == PGPRPUBKEYALGO_ED25519)
+	  siz = 32;
+	else if (sa->algo == PGPRPUBKEYALGO_ED448)
+	  siz = 57;
+	else if (sa->curve == PGPRCURVE_NIST_P_384)
+	  siz = 48;
+	else if (sa->curve == PGPRCURVE_NIST_P_521)
+	  siz = 66;
+	if (siz && mlen == 2 * siz && !(gerr = gcry_mpi_scan(&sig->r, GCRYMPI_FMT_USG, p, siz, NULL)) && !(gerr = gcry_mpi_scan(&sig->s, GCRYMPI_FMT_USG, p + siz, siz, NULL)))
 	    rc = PGPR_OK;
 	return check_out_of_mem(rc, gerr);
     }
@@ -450,11 +465,18 @@ static pgprRC pgprSetKeyMpiECC(pgprAlg ka, int num, const uint8_t *p, int mlen)
 	return PGPR_ERROR_NO_MEMORY;
 
     if (num == -1) {
+	int siz = 0;
 	if (key->q)
 	    return PGPR_ERROR_INTERNAL;
-	if (ka->curve == PGPRCURVE_ED25519 && mlen == 32 && !(gerr = gcry_mpi_scan(&key->q, GCRYMPI_FMT_USG, p, 32, NULL)))
-	    rc = PGPR_OK;
-	else if (ka->curve == PGPRCURVE_ED448 && mlen == 57 && !(gerr = gcry_mpi_scan(&key->q, GCRYMPI_FMT_USG, p, 57, NULL)))
+	if (ka->curve == PGPRCURVE_ED25519)
+	    siz = 32;
+	else if (ka->curve == PGPRCURVE_ED448)
+	    siz = 57;
+	else if (ka->curve == PGPRCURVE_NIST_P_384)
+	    siz = 97;
+	else if (ka->curve == PGPRCURVE_NIST_P_521)
+	    siz = 133;
+	if (siz && mlen == siz && !(gerr = gcry_mpi_scan(&key->q, GCRYMPI_FMT_USG, p, siz, NULL)))
 	    rc = PGPR_OK;
 	return check_out_of_mem(rc, gerr);
     }
@@ -743,6 +765,8 @@ pgprRC pgprAlgInitPubkey(pgprAlg ka)
 	return pgprInitKeyMLDSA(ka);
     case PGPRPUBKEYALGO_MLDSA65_ED25519:
     case PGPRPUBKEYALGO_MLDSA87_ED448:
+    case PGPRPUBKEYALGO_MLDSA65_NISTP384:
+    case PGPRPUBKEYALGO_MLDSA87_NISTP521:
 	return pgprInitKeyHybrid(ka);
     default:
 	break;
@@ -767,6 +791,8 @@ pgprRC pgprAlgInitSignature(pgprAlg sa)
 	return pgprInitSigMLDSA(sa);
     case PGPRPUBKEYALGO_MLDSA65_ED25519:
     case PGPRPUBKEYALGO_MLDSA87_ED448:
+    case PGPRPUBKEYALGO_MLDSA65_NISTP384:
+    case PGPRPUBKEYALGO_MLDSA87_NISTP521:
 	return pgprInitSigHybrid(sa);
     default:
 	break;

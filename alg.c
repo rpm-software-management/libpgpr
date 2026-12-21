@@ -29,19 +29,19 @@ pgprAlg pgprAlgFree(pgprAlg alg)
 
 struct pgprAlgSigHybrid_s {
     pgprAlg mldsa;
-    pgprAlg eddsa;
+    pgprAlg other;
 };
 
 struct pgprAlgKeyHybrid_s {
     pgprAlg mldsa;
-    pgprAlg eddsa;
+    pgprAlg other;
 };
 
 static pgprRC pgprSetSigMpiHybrid(pgprAlg sa, int num, const uint8_t *p, int mlen)
 {
     struct pgprAlgSigHybrid_s *sig = sa->data;
     pgprRC rc = PGPR_ERROR_REJECTED_SIGNATURE;
-    int mldsaalgo = 0, eddsaalgo = 0, mldsasize = 0, eddsasize = 0;
+    int mldsaalgo = 0, otheralgo = 0, mldsasize = 0, othersize = 0, othercurve = 0;
     if (num != -1)
 	return rc;
     if (!sig)
@@ -51,32 +51,50 @@ static pgprRC pgprSetSigMpiHybrid(pgprAlg sa, int num, const uint8_t *p, int mle
 
     switch (sa->algo) {
     case PGPRPUBKEYALGO_MLDSA65_ED25519:
-	eddsasize = 64;
+	othersize = 64;
 	mldsasize = 3309;
-	eddsaalgo = PGPRPUBKEYALGO_ED25519;
+	otheralgo = PGPRPUBKEYALGO_ED25519;
 	mldsaalgo = PGPRPUBKEYALGO_INTERNAL_MLDSA65;
 	break;
     case PGPRPUBKEYALGO_MLDSA87_ED448:
-	eddsasize = 114;
+	othersize = 114;
 	mldsasize = 4627;
-	eddsaalgo = PGPRPUBKEYALGO_ED448;
+	otheralgo = PGPRPUBKEYALGO_ED448;
+	mldsaalgo = PGPRPUBKEYALGO_INTERNAL_MLDSA87;
+	break;
+    case PGPRPUBKEYALGO_MLDSA65_NISTP384:
+	othercurve = PGPRCURVE_NIST_P_384;
+	othersize = 48 + 48;
+	mldsasize = 3309;
+	otheralgo = PGPRPUBKEYALGO_ECDSA;
+	mldsaalgo = PGPRPUBKEYALGO_INTERNAL_MLDSA65;
+	break;
+    case PGPRPUBKEYALGO_MLDSA87_NISTP521:
+	othercurve = PGPRCURVE_NIST_P_521;
+	othersize = 66 + 66;
+	mldsasize = 4627;
+	otheralgo = PGPRPUBKEYALGO_ECDSA;
 	mldsaalgo = PGPRPUBKEYALGO_INTERNAL_MLDSA87;
 	break;
     default:
 	break;
     }
-    if (!eddsasize || !mldsasize || mlen != eddsasize + mldsasize || !eddsaalgo || !mldsaalgo)
+    if (!othersize || !mldsasize || mlen != othersize + mldsasize || !otheralgo || !mldsaalgo)
 	return rc;
 
-    sig->eddsa = pgprAlgNew();
-    if (!sig->eddsa)
+    sig->other = pgprAlgNew();
+    if (!sig->other)
 	return PGPR_ERROR_NO_MEMORY;
-    if ((rc = pgprAlgSetupSignature(sig->eddsa, eddsaalgo, p, p + eddsasize)) != PGPR_OK)
+    if (sa->algo == PGPRPUBKEYALGO_MLDSA65_NISTP384 || sa->algo == PGPRPUBKEYALGO_MLDSA87_NISTP521) {
+	sig->other->curve = othercurve;
+	sig->other->mpis = 0;	/* force flat */
+    }
+    if ((rc = pgprAlgSetupSignature(sig->other, otheralgo, p, p + othersize)) != PGPR_OK)
 	return rc;
     sig->mldsa = pgprAlgNew();
     if (!sig->mldsa)
 	return PGPR_ERROR_NO_MEMORY;
-    if ((rc = pgprAlgSetupSignature(sig->mldsa, mldsaalgo, p + eddsasize, p + eddsasize + mldsasize)) != PGPR_OK)
+    if ((rc = pgprAlgSetupSignature(sig->mldsa, mldsaalgo, p + othersize, p + othersize + mldsasize)) != PGPR_OK)
 	return rc;
     return PGPR_OK;
 }
@@ -85,7 +103,7 @@ static pgprRC pgprSetKeyMpiHybrid(pgprAlg ka, int num, const uint8_t *p, int mle
 {
     struct pgprAlgKeyHybrid_s *key = ka->data;
     pgprRC rc = PGPR_ERROR_REJECTED_PUBKEY;
-    int mldsaalgo = 0, eddsaalgo = 0, mldsasize = 0, eddsasize = 0;
+    int mldsaalgo = 0, otheralgo = 0, mldsasize = 0, othersize = 0, othercurve = 0;
     if (num != -1)
 	return rc;
     if (!key)
@@ -95,32 +113,48 @@ static pgprRC pgprSetKeyMpiHybrid(pgprAlg ka, int num, const uint8_t *p, int mle
 
     switch (ka->algo) {
     case PGPRPUBKEYALGO_MLDSA65_ED25519:
-	eddsasize = 32;
+	othersize = 32;
 	mldsasize = 1952;
-	eddsaalgo = PGPRPUBKEYALGO_ED25519;
+	otheralgo = PGPRPUBKEYALGO_ED25519;
 	mldsaalgo = PGPRPUBKEYALGO_INTERNAL_MLDSA65;
 	break;
     case PGPRPUBKEYALGO_MLDSA87_ED448:
-	eddsasize = 57;
+	othersize = 57;
 	mldsasize = 2592;
-	eddsaalgo = PGPRPUBKEYALGO_ED448;
+	otheralgo = PGPRPUBKEYALGO_ED448;
+	mldsaalgo = PGPRPUBKEYALGO_INTERNAL_MLDSA87;
+	break;
+    case PGPRPUBKEYALGO_MLDSA65_NISTP384:
+	othercurve = PGPRCURVE_NIST_P_384;
+	othersize = 97;
+	mldsasize = 1952;
+	otheralgo = PGPRPUBKEYALGO_ECDSA;
+	mldsaalgo = PGPRPUBKEYALGO_INTERNAL_MLDSA65;
+	break;
+    case PGPRPUBKEYALGO_MLDSA87_NISTP521:
+	othercurve = PGPRCURVE_NIST_P_521;
+	othersize = 133;
+	mldsasize = 2592;
+	otheralgo = PGPRPUBKEYALGO_ECDSA;
 	mldsaalgo = PGPRPUBKEYALGO_INTERNAL_MLDSA87;
 	break;
     default:
 	break;
     }
-    if (!eddsasize || !mldsasize || mlen != eddsasize + mldsasize || !eddsaalgo || !mldsaalgo)
+    if (!othersize || !mldsasize || mlen != othersize + mldsasize || !otheralgo || !mldsaalgo)
 	return rc;
 
-    key->eddsa = pgprAlgNew();
-    if (!key->eddsa)
+    key->other = pgprAlgNew();
+    if (!key->other)
 	return PGPR_ERROR_NO_MEMORY;
-    if ((rc = pgprAlgSetupPubkey(key->eddsa, eddsaalgo, 0, p, p + eddsasize)) != PGPR_OK)
+    if (ka->algo == PGPRPUBKEYALGO_MLDSA65_NISTP384 || ka->algo == PGPRPUBKEYALGO_MLDSA87_NISTP521)
+	key->other->mpis = 0;	/* force flat */
+    if ((rc = pgprAlgSetupPubkey(key->other, otheralgo, othercurve, p, p + othersize)) != PGPR_OK)
 	return rc;
     key->mldsa = pgprAlgNew();
     if (!key->mldsa)
 	return PGPR_ERROR_NO_MEMORY;
-    if ((rc = pgprAlgSetupPubkey(key->mldsa, mldsaalgo, 0, p + eddsasize, p + eddsasize + mldsasize)) != PGPR_OK)
+    if ((rc = pgprAlgSetupPubkey(key->mldsa, mldsaalgo, 0, p + othersize, p + othersize + mldsasize)) != PGPR_OK)
 	return rc;
     return PGPR_OK;
 }
@@ -130,7 +164,7 @@ static void pgprFreeSigHybrid(pgprAlg sa)
     struct pgprAlgSigHybrid_s *sig = sa->data;
     if (sig) {
 	pgprAlgFree(sig->mldsa);
-	pgprAlgFree(sig->eddsa);
+	pgprAlgFree(sig->other);
 	free(sig);
     }
 }
@@ -140,7 +174,7 @@ static void pgprFreeKeyHybrid(pgprAlg sa)
     struct pgprAlgKeyHybrid_s *key = sa->data;
     if (key) {
 	pgprAlgFree(key->mldsa);
-	pgprAlgFree(key->eddsa);
+	pgprAlgFree(key->other);
 	free(key);
     }
 }
@@ -151,8 +185,8 @@ static pgprRC pgprVerifySigHybrid(pgprAlg sa, pgprAlg ka, const uint8_t *hash, s
     struct pgprAlgKeyHybrid_s *key = ka->data;
     pgprRC rc = PGPR_ERROR_BAD_SIGNATURE;	/* assume failure */
 
-    if (sig && sig->mldsa && sig->eddsa && sig->mldsa->verify && sig->eddsa->verify && key && key->mldsa && key->eddsa) {
-	rc = sig->eddsa->verify(sig->eddsa, key->eddsa, hash, hashlen, hash_algo);
+    if (sig && sig->mldsa && sig->other && sig->mldsa->verify && sig->other->verify && key && key->mldsa && key->other) {
+	rc = sig->other->verify(sig->other, key->other, hash, hashlen, hash_algo);
 	if (rc == PGPR_OK)
 	    rc = sig->mldsa->verify(sig->mldsa, key->mldsa, hash, hashlen, hash_algo);
     }
@@ -211,13 +245,17 @@ static pgprRC pgprAlgProcessMpis(pgprAlg alg, const uint8_t *p, const uint8_t *c
 pgprRC pgprAlgSetupPubkey(pgprAlg alg, int algo, int curve, const uint8_t *p, const uint8_t *const pend)
 {
     pgprRC rc;
+    int flatmpis = alg->mpis == 0 ? 1 : 0;
     alg->algo = algo;
     alg->curve = curve;
     rc = pgprSupportedAlgo(algo, curve);
     if (rc == PGPR_OK)
 	rc = pgprAlgInitPubkey(alg);
-    if (rc == PGPR_OK)
+    if (rc == PGPR_OK) {
+	if (flatmpis)
+	    alg->mpis = 0;
 	rc = pgprAlgProcessMpis(alg, p, pend);
+    }
     alg->setup_rc = rc;
     return rc;
 }
@@ -225,12 +263,16 @@ pgprRC pgprAlgSetupPubkey(pgprAlg alg, int algo, int curve, const uint8_t *p, co
 pgprRC pgprAlgSetupSignature(pgprAlg alg, int algo, const uint8_t *p, const uint8_t *const pend)
 {
     pgprRC rc;
+    int flatmpis = alg->mpis == 0 ? 1 : 0;
     alg->algo = algo;
     rc = pgprSupportedAlgo(algo, 0);
     if (rc == PGPR_OK)
 	rc = pgprAlgInitSignature(alg);
-    if (rc == PGPR_OK)
+    if (rc == PGPR_OK) {
+	if (flatmpis)
+	    alg->mpis = 0;
 	rc = pgprAlgProcessMpis(alg, p, pend);
+    }
     alg->setup_rc = rc;
     return rc;
 }

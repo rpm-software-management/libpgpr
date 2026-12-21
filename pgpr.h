@@ -110,8 +110,10 @@ typedef enum pgprPubkeyAlgo_e {
     PGPRPUBKEYALGO_X448		= 26,	/*!< X448 */
     PGPRPUBKEYALGO_ED25519	= 27,	/*!< Ed25519 */
     PGPRPUBKEYALGO_ED448	= 28,	/*!< Ed448 */
-    PGPRPUBKEYALGO_MLDSA65_ED25519 = 30, /*!< ML-DSA-65+Ed25519 hybrid */
-    PGPRPUBKEYALGO_MLDSA87_ED448   = 31, /*!< ML-DSA-87+Ed448 hybrid */
+    PGPRPUBKEYALGO_MLDSA65_ED25519  = 30, /*!< ML-DSA-65+Ed25519 hybrid */
+    PGPRPUBKEYALGO_MLDSA87_ED448    = 31, /*!< ML-DSA-87+Ed448 hybrid */
+    PGPRPUBKEYALGO_MLDSA65_NISTP384 = 41, /*!< ML-DSA-65+NIST P384 hybrid */
+    PGPRPUBKEYALGO_MLDSA87_NISTP521 = 42, /*!< ML-DSA-87+NIST P521 hybrid */
 } pgprPubkeyAlgo;
 
 typedef enum pgprHashAlgo_e {
