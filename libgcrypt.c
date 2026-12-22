@@ -533,9 +533,13 @@ static pgprRC pgprVerifySigECC(pgprAlg sa, pgprAlg ka, const uint8_t *hash, size
 	if (!gerr)
 	    gerr = gcry_sexp_build(&sexp_pkey, NULL, "(public-key (ecc (curve \"Ed448\") (flags eddsa) (q %M)))", key->q);
     } else if (ka->curve == PGPRCURVE_NIST_P_256 || ka->curve == PGPRCURVE_NIST_P_384 || ka->curve == PGPRCURVE_NIST_P_521) {
+	/* check hash len and truncate */
+	int minlen = ka->curve == PGPRCURVE_NIST_P_256 ? 32 : ka->curve == PGPRCURVE_NIST_P_384 ? 48 : 64;
+	if (hashlen < minlen)
+	    return PGPR_ERROR_BAD_SIGNATURE;
 	gerr = gcry_sexp_build(&sexp_sig, NULL, "(sig-val (ecdsa (r %M) (s %M)))", sig->r, sig->s);
 	if (!gerr)
-	    gcry_sexp_build(&sexp_data, NULL, "(data (value %b))", (int)hashlen, (const char *)hash);
+	    gcry_sexp_build(&sexp_data, NULL, "(data (value %b))", minlen, (const char *)hash);
 	if (!gerr && ka->curve == PGPRCURVE_NIST_P_256)
 	    gerr = gcry_sexp_build(&sexp_pkey, NULL, "(public-key (ecc (curve \"NIST P-256\") (q %M)))", key->q);
 	else if (!gerr && ka->curve == PGPRCURVE_NIST_P_384)
