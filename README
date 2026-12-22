@@ -20,7 +20,7 @@ Supported public key algorithms:
   * DSA
   * ECDSA (NIST P-256, NIST P-384, NIST P-521)
   * EdDSA (Ed25519, Ed448)
-  * ML-DSA (ML-DSA65+Ed25519, ML-DSA87+Ed448)
+  * ML-DSA (ML-DSA65+Ed25519, ML-DSA87+Ed448, ML-DSA65+P384, ML-DSA87+P521)
 
 Supported public key/signature versions:
   * v3 (signatures only)
