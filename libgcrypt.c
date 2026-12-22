@@ -104,15 +104,7 @@ static pgprRC check_out_of_mem(pgprRC rc, gcry_error_t gerr)
 
 static int need_mldsa_workaround()
 {
-    static int mldsa_workaround_needed;
-    if (!mldsa_workaround_needed) {
-	const char *ver = gcry_check_version(NULL);
-	mldsa_workaround_needed = -1;
-	if (ver && (!strcmp(ver, "1.12.0") || !strcmp(ver, "1.12.1") || !strcmp(ver, "1.12.2")
-		|| !strcmp(ver, "1.12.3") || !strcmp(ver, "1.12.4")))
-	    mldsa_workaround_needed = 1;
-    }
-    return mldsa_workaround_needed > 0 ? 1 : 0;
+    return 1;	/* for now */
 }
 
 /****************************** RSA **************************************/
